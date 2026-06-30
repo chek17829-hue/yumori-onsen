@@ -1,0 +1,3 @@
+# source footage (the site runs off extracted frames/, not the raw clip)
+*.mp4
+.DS_Store

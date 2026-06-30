@@ -1,0 +1,634 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>湯守 Yumori — an onsen ryokan in the steaming valley</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Zen+Old+Mincho:wght@400;500;700;900&family=Zen+Kaku+Gothic+New:wght@300;400;500;700&family=JetBrains+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ink:#10171a;          /* wet basalt in shadow */
+  --ink-2:#172227;        /* lifted panel */
+  --ink-3:#1f2d31;
+  --mist:#e9ece7;         /* steam — primary text */
+  --mist-dim:#9fb0aa;     /* sage steam */
+  --jade:#74b3a0;         /* sulfur-water jade — signature accent */
+  --jade-deep:#3f8170;
+  --cedar:#bb8050;        /* a single warm tick — autumn cedar */
+  --stone:#6f7a77;
+  --washi:#e7e0d0;        /* light contrast: washi paper */
+  --washi-ink:#28302e;
+  --disp:'Zen Old Mincho',serif;
+  --body:'Zen Kaku Gothic New',sans-serif;
+  --mono:'JetBrains Mono',monospace;
+}
+*{margin:0;padding:0;box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{background:var(--ink);color:var(--mist);font-family:var(--body);font-weight:300;
+  -webkit-font-smoothing:antialiased;overflow-x:hidden;line-height:1.6;cursor:none}
+@media (max-width:820px){body{cursor:auto}}
+::selection{background:var(--jade);color:var(--ink)}
+img{display:block;max-width:100%}
+.disp{font-family:var(--disp)}
+.mono{font-family:var(--mono);font-weight:400;letter-spacing:.16em;text-transform:uppercase}
+
+/* ---------- custom cursor ---------- */
+#cdot,#cring{position:fixed;top:0;left:0;pointer-events:none;z-index:9999;border-radius:50%;
+  mix-blend-mode:difference}
+#cdot{width:6px;height:6px;background:var(--mist);transform:translate(-50%,-50%)}
+#cring{width:38px;height:38px;border:1px solid var(--mist);opacity:.5;transition:width .25s,height .25s,opacity .25s}
+#cring.big{width:64px;height:64px;opacity:.85}
+@media (max-width:820px){#cdot,#cring{display:none}}
+
+/* ---------- loader ---------- */
+#loader{position:fixed;inset:0;z-index:1000;background:var(--ink);display:flex;
+  flex-direction:column;align-items:center;justify-content:center;gap:30px;
+  transition:opacity 1.1s ease,visibility 1.1s}
+#loader.done{opacity:0;visibility:hidden}
+.ld-mark{font-family:var(--disp);font-weight:500;font-size:clamp(56px,9vw,104px);
+  color:var(--mist);line-height:1;position:relative}
+.ld-mark::after{content:'YUMORI';position:absolute;left:50%;bottom:-22px;transform:translateX(-50%);
+  font-family:var(--mono);font-size:11px;letter-spacing:.5em;color:var(--jade);text-indent:.5em}
+.ld-steam{font-family:var(--mono);font-size:10.5px;letter-spacing:.42em;color:var(--mist-dim);
+  text-transform:uppercase}
+.ld-bar{width:min(260px,60vw);height:1px;background:rgba(233,236,231,.14);overflow:hidden}
+.ld-fill{height:100%;width:0;background:var(--jade);transition:width .3s ease}
+.ld-pct{font-family:var(--mono);font-size:10px;letter-spacing:.3em;color:var(--mist-dim)}
+
+/* ---------- fixed chrome ---------- */
+.topbar{position:fixed;top:0;left:0;width:100%;z-index:500;display:flex;justify-content:space-between;
+  align-items:center;padding:22px clamp(20px,4vw,52px);
+  mix-blend-mode:difference;color:#fff}
+.topbar .brand{font-family:var(--disp);font-weight:500;font-size:21px;letter-spacing:.04em}
+.topbar nav{display:flex;gap:30px}
+.topbar nav a{font-family:var(--mono);font-size:10.5px;letter-spacing:.22em;text-transform:uppercase;
+  color:#fff;text-decoration:none;opacity:.78;transition:opacity .3s}
+.topbar nav a:hover{opacity:1}
+@media (max-width:820px){.topbar nav{display:none}}
+
+/* vertical tategaki rail (signature) */
+.tate{position:fixed;right:clamp(14px,2.4vw,30px);top:50%;transform:translateY(-50%);z-index:400;
+  writing-mode:vertical-rl;text-orientation:upright;font-family:var(--disp);font-weight:500;
+  font-size:15px;letter-spacing:.34em;color:var(--mist);opacity:.55;
+  mix-blend-mode:difference;pointer-events:none;height:60vh}
+@media (max-width:820px){.tate{font-size:12px;right:9px;opacity:.4}}
+
+/* source-log HUD (signature) */
+.hud{position:fixed;left:clamp(20px,4vw,52px);bottom:26px;z-index:400;font-family:var(--mono);
+  color:var(--mist);mix-blend-mode:difference;pointer-events:none;
+  opacity:0;transition:opacity .8s}
+.hud.live{opacity:.92}
+.hud .row{display:flex;gap:12px;align-items:baseline;font-size:10px;letter-spacing:.18em}
+.hud .k{color:var(--jade);text-transform:uppercase}
+.hud .loc{font-family:var(--disp);font-size:17px;letter-spacing:.1em;margin-bottom:7px}
+.hud .meta{font-size:9.5px;color:var(--mist-dim);letter-spacing:.22em;margin-top:6px}
+@media (max-width:820px){.hud{font-size:9px;bottom:16px}.hud .loc{font-size:14px}}
+
+/* scroll cue */
+.cue{position:fixed;bottom:24px;left:50%;transform:translateX(-50%);z-index:400;
+  font-family:var(--mono);font-size:9.5px;letter-spacing:.4em;text-transform:uppercase;
+  color:var(--mist);mix-blend-mode:difference;display:flex;flex-direction:column;align-items:center;gap:8px;
+  transition:opacity .6s}
+.cue .ln{width:1px;height:34px;background:linear-gradient(var(--mist),transparent);animation:drip 2.4s infinite}
+@keyframes drip{0%{transform:scaleY(0);transform-origin:top}45%{transform:scaleY(1);transform-origin:top}
+  55%{transform:scaleY(1);transform-origin:bottom}100%{transform:scaleY(0);transform-origin:bottom}}
+.cue.hide{opacity:0}
+
+/* ---------- cinema ---------- */
+#cinema{position:relative;height:600vh}
+.cine-sticky{position:sticky;top:0;height:100vh;overflow:hidden}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cine-grad{position:absolute;inset:0;pointer-events:none;
+  background:
+    linear-gradient(180deg,rgba(16,23,26,.5) 0%,rgba(16,23,26,0) 24%,rgba(16,23,26,0) 56%,rgba(16,23,26,.82) 100%),
+    linear-gradient(90deg,rgba(16,23,26,.66) 0%,rgba(16,23,26,.22) 32%,rgba(16,23,26,0) 56%)}
+.cine-layer{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;
+  padding:0 clamp(22px,7vw,120px);opacity:0;transition:opacity 1.1s ease,transform 1.1s ease;
+  transform:translateY(26px);pointer-events:none}
+.cine-layer.on{opacity:1;transform:translateY(0)}
+.cine-layer .h-hero,.cine-layer .lead{text-shadow:0 2px 30px rgba(16,23,26,.55)}
+.cine-layer .disc{text-shadow:0 1px 16px rgba(16,23,26,.85)}
+.kicker{font-family:var(--mono);font-size:11px;letter-spacing:.38em;text-transform:uppercase;
+  color:var(--jade);margin-bottom:22px;display:flex;align-items:center;gap:14px}
+.kicker::before{content:'';width:34px;height:1px;background:var(--jade)}
+.h-hero{font-family:var(--disp);font-weight:500;font-size:clamp(48px,9.5vw,150px);line-height:.96;
+  letter-spacing:.01em}
+.h-hero .en{display:block;font-size:clamp(14px,2vw,26px);letter-spacing:.5em;color:var(--mist-dim);
+  font-family:var(--mono);font-weight:300;margin-top:18px;text-transform:uppercase}
+.lead{font-family:var(--disp);font-weight:400;font-size:clamp(24px,3.6vw,48px);line-height:1.4;
+  max-width:18ch}
+.lead .jd{color:var(--jade)}
+.disc{max-width:30ch;font-size:clamp(15px,1.5vw,18px);color:var(--mist-dim);font-weight:300;margin-top:20px}
+
+/* ---------- generic section frame ---------- */
+section.block{position:relative;padding:clamp(90px,13vh,170px) clamp(22px,7vw,120px);z-index:2;background:var(--ink)}
+.eyebrow{font-family:var(--mono);font-size:11px;letter-spacing:.34em;text-transform:uppercase;
+  color:var(--jade);display:flex;align-items:center;gap:14px;margin-bottom:26px}
+.eyebrow::before{content:'';width:30px;height:1px;background:var(--jade)}
+.h-sec{font-family:var(--disp);font-weight:500;font-size:clamp(33px,5.4vw,76px);line-height:1.04;
+  letter-spacing:.01em;max-width:16ch}
+.sub{color:var(--mist-dim);font-size:clamp(15px,1.5vw,18px);max-width:46ch;margin-top:22px;font-weight:300}
+.rv{opacity:0;transform:translateY(34px);transition:opacity 1s ease,transform 1s ease}
+.rv.in{opacity:1;transform:none}
+.rv.d1{transition-delay:.1s}.rv.d2{transition-delay:.2s}.rv.d3{transition-delay:.3s}.rv.d4{transition-delay:.4s}
+
+/* ---------- ritual timeline ---------- */
+.ritual{display:grid;grid-template-columns:.85fr 1.15fr;gap:clamp(30px,6vw,90px);margin-top:60px}
+@media (max-width:880px){.ritual{grid-template-columns:1fr}}
+.tl{position:relative;padding-left:30px}
+.tl::before{content:'';position:absolute;left:5px;top:6px;bottom:6px;width:1px;background:rgba(116,179,160,.28)}
+.tl-fill{position:absolute;left:5px;top:6px;width:1px;background:var(--jade);height:0;transition:height 1.3s ease}
+.tl.in .tl-fill{height:calc(100% - 12px)}
+.step{position:relative;padding:0 0 38px}
+.step:last-child{padding-bottom:0}
+.step::before{content:'';position:absolute;left:-29px;top:7px;width:11px;height:11px;border-radius:50%;
+  background:var(--ink);border:1px solid var(--jade);transition:background .4s,box-shadow .4s}
+.tl.in .step::before{background:var(--jade);box-shadow:0 0 0 4px rgba(116,179,160,.14)}
+.step .no{font-family:var(--mono);font-size:10px;letter-spacing:.3em;color:var(--jade)}
+.step h4{font-family:var(--disp);font-weight:500;font-size:23px;margin:7px 0 6px;letter-spacing:.02em}
+.step h4 .jp{color:var(--mist-dim);font-size:15px;margin-left:10px}
+.step p{color:var(--mist-dim);font-size:14.5px;max-width:40ch}
+
+/* ---------- baths grid ---------- */
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px;margin-top:62px}
+@media (max-width:880px){.grid{grid-template-columns:1fr}}
+.card{position:relative;border-radius:3px;overflow:hidden;aspect-ratio:3/4;
+  background:var(--ink-2);isolation:isolate}
+.card img{width:100%;height:100%;object-fit:cover;transition:transform 1.1s cubic-bezier(.2,.7,.2,1);
+  filter:saturate(.92) brightness(.86)}
+.card:hover img{transform:scale(1.07)}
+.card::after{content:'';position:absolute;inset:0;
+  background:linear-gradient(180deg,rgba(16,23,26,.1) 30%,rgba(16,23,26,.9) 100%)}
+.card .cap{position:absolute;left:0;bottom:0;z-index:2;padding:26px;width:100%}
+.card .cap .jp{font-family:var(--disp);font-size:13px;color:var(--jade);letter-spacing:.18em}
+.card .cap h4{font-family:var(--disp);font-weight:500;font-size:27px;margin:5px 0 9px;letter-spacing:.02em}
+.card .cap p{font-size:13px;color:var(--mist-dim);max-width:32ch;
+  opacity:0;max-height:0;transform:translateY(8px);transition:.5s ease}
+.card:hover .cap p{opacity:1;max-height:90px;transform:none}
+.card .idx{position:absolute;top:20px;right:22px;z-index:2;font-family:var(--mono);font-size:10px;
+  letter-spacing:.2em;color:var(--mist);opacity:.7}
+
+/* ---------- source (light contrast) ---------- */
+section.block.source{background:var(--washi);color:var(--washi-ink)}
+.source .eyebrow{color:var(--jade-deep)}.source .eyebrow::before{background:var(--jade-deep)}
+.source .h-sec{color:var(--washi-ink)}
+.source .sub{color:#5b6360}
+.src-wrap{display:grid;grid-template-columns:1.1fr .9fr;gap:clamp(30px,5vw,70px);align-items:center;margin-top:56px}
+@media (max-width:880px){.src-wrap{grid-template-columns:1fr}}
+.src-img{border-radius:3px;overflow:hidden;aspect-ratio:4/5}
+.src-img img{width:100%;height:100%;object-fit:cover}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:34px 30px}
+.stat .n{font-family:var(--disp);font-weight:500;font-size:clamp(40px,5.5vw,66px);line-height:1;
+  color:var(--jade-deep)}
+.stat .n .u{font-size:.4em;color:var(--washi-ink);margin-left:5px;font-family:var(--mono);letter-spacing:.05em}
+.stat .l{font-family:var(--mono);font-size:10.5px;letter-spacing:.2em;text-transform:uppercase;
+  color:#6a716e;margin-top:11px}
+.src-note{grid-column:1/-1;font-family:var(--disp);font-style:italic;font-size:clamp(18px,2.3vw,26px);
+  line-height:1.5;color:var(--washi-ink);border-top:1px solid rgba(40,48,46,.16);padding-top:30px;margin-top:8px}
+
+/* ---------- horizontal gallery (sticky scroll, no GSAP) ---------- */
+.galsec{position:relative;background:var(--ink)}
+.galintro{padding:clamp(80px,12vh,150px) clamp(22px,7vw,120px) clamp(30px,5vh,60px)}
+.galwrap{position:relative}
+.galsticky{position:sticky;top:0;height:100vh;overflow:hidden;display:flex;align-items:center}
+.galtrack{display:flex;gap:26px;padding:0 clamp(22px,7vw,120px);will-change:transform}
+.gcard{position:relative;flex:0 0 clamp(280px,42vw,560px);height:74vh;border-radius:3px;overflow:hidden;
+  background:var(--ink-2)}
+.gcard img{width:100%;height:100%;object-fit:cover;filter:saturate(.92) brightness(.82)}
+.gcard .gtxt{position:absolute;left:0;bottom:0;padding:30px;z-index:2;width:100%;
+  background:linear-gradient(180deg,transparent,rgba(16,23,26,.88))}
+.gcard .gtxt .jp{font-family:var(--disp);color:var(--jade);font-size:14px;letter-spacing:.2em}
+.gcard .gtxt h4{font-family:var(--disp);font-weight:500;font-size:26px;margin-top:6px;letter-spacing:.02em}
+.gcard .gtxt p{color:var(--mist-dim);font-size:13px;margin-top:7px;max-width:34ch}
+/* mobile / reduced-motion: simple horizontal scroll-snap */
+.galsec.flat .galwrap{height:auto!important}
+.galsec.flat .galsticky{position:static;height:auto;overflow-x:auto;scroll-snap-type:x mandatory;padding:30px 0}
+.galsec.flat .galtrack{transform:none!important}
+.galsec.flat .gcard{scroll-snap-align:center;height:62vh}
+
+/* ---------- reservation flow ---------- */
+.book{background:linear-gradient(180deg,var(--ink),var(--ink-2))}
+.bk-shell{max-width:760px;margin:54px auto 0;background:rgba(31,45,49,.5);border:1px solid rgba(116,179,160,.2);
+  border-radius:5px;padding:clamp(28px,4vw,54px);backdrop-filter:blur(6px)}
+.bk-prog{display:flex;align-items:center;gap:10px;margin-bottom:38px}
+.bk-prog .dot{flex:1;height:2px;background:rgba(233,236,231,.13);position:relative;overflow:hidden;border-radius:2px}
+.bk-prog .dot span{position:absolute;inset:0;width:0;background:var(--jade);transition:width .5s}
+.bk-prog .dot.on span{width:100%}
+.bk-prog .num{font-family:var(--mono);font-size:10px;color:var(--mist-dim);letter-spacing:.2em}
+.bk-step{display:none;animation:fade .6s ease}
+.bk-step.on{display:block}
+@keyframes fade{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+.bk-q{font-family:var(--disp);font-weight:500;font-size:clamp(24px,3.4vw,38px);margin-bottom:6px;letter-spacing:.02em}
+.bk-q .jp{display:block;font-family:var(--mono);font-size:11px;letter-spacing:.3em;color:var(--jade);
+  text-transform:uppercase;margin-bottom:14px}
+.bk-opts{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:26px}
+@media (max-width:600px){.bk-opts{grid-template-columns:1fr}}
+.opt{border:1px solid rgba(233,236,231,.16);border-radius:3px;padding:18px 20px;cursor:pointer;
+  transition:.3s;background:transparent;color:var(--mist);text-align:left;font-family:var(--body)}
+.opt:hover{border-color:var(--jade);background:rgba(116,179,160,.07)}
+.opt.sel{border-color:var(--jade);background:rgba(116,179,160,.12)}
+.opt .t{display:block;font-family:var(--disp);font-size:19px;letter-spacing:.02em}
+.opt .d{display:block;font-size:12.5px;color:var(--mist-dim);margin-top:5px}
+.bk-nav{display:flex;justify-content:space-between;align-items:center;margin-top:34px}
+.btn{font-family:var(--mono);font-size:11px;letter-spacing:.24em;text-transform:uppercase;
+  padding:15px 30px;border-radius:2px;border:1px solid var(--jade);background:var(--jade);color:var(--ink);
+  cursor:pointer;transition:.3s}
+.btn:hover{background:transparent;color:var(--jade)}
+.btn.ghost{background:transparent;color:var(--mist-dim);border-color:transparent}
+.btn.ghost:hover{color:var(--mist)}
+.btn:disabled{opacity:.35;cursor:not-allowed}
+.bk-done{text-align:center;padding:18px 0}
+.bk-done .mk{font-family:var(--disp);font-size:60px;color:var(--jade);line-height:1}
+.bk-done h3{font-family:var(--disp);font-weight:500;font-size:30px;margin:18px 0 10px}
+.bk-done p{color:var(--mist-dim);max-width:40ch;margin:0 auto}
+.bk-sum{font-family:var(--mono);font-size:11px;letter-spacing:.12em;color:var(--jade);margin-top:18px}
+
+/* ---------- footer ---------- */
+footer{background:var(--ink);padding:clamp(70px,10vh,120px) clamp(22px,7vw,120px) 50px;
+  border-top:1px solid rgba(116,179,160,.16)}
+.ft-top{display:flex;justify-content:space-between;flex-wrap:wrap;gap:40px;align-items:flex-end}
+.ft-mark{font-family:var(--disp);font-weight:500;font-size:clamp(44px,7vw,90px);line-height:.9}
+.ft-mark .en{display:block;font-family:var(--mono);font-size:12px;letter-spacing:.5em;color:var(--jade);
+  margin-top:14px;text-indent:.5em}
+.ft-cols{display:flex;gap:clamp(34px,5vw,80px);flex-wrap:wrap}
+.ft-col h5{font-family:var(--mono);font-size:10px;letter-spacing:.24em;text-transform:uppercase;
+  color:var(--mist-dim);margin-bottom:14px}
+.ft-col a,.ft-col p{display:block;color:var(--mist);text-decoration:none;font-size:14px;margin-bottom:9px;
+  opacity:.8;transition:opacity .3s}
+.ft-col a:hover{opacity:1;color:var(--jade)}
+.ft-base{display:flex;justify-content:space-between;flex-wrap:wrap;gap:14px;margin-top:60px;
+  font-family:var(--mono);font-size:10px;letter-spacing:.16em;color:var(--stone);text-transform:uppercase}
+</style>
+</head>
+<body>
+
+<div id="cdot"></div><div id="cring"></div>
+
+<!-- loader -->
+<div id="loader">
+  <div class="ld-mark">湯守</div>
+  <div class="ld-steam">tending the hot water</div>
+  <div class="ld-bar"><div class="ld-fill" id="ldFill"></div></div>
+  <div class="ld-pct" id="ldPct">0%</div>
+</div>
+
+<!-- fixed chrome -->
+<header class="topbar">
+  <div class="brand">湯守</div>
+  <nav>
+    <a href="#ritual">Ritual</a>
+    <a href="#baths">Baths</a>
+    <a href="#source">The Source</a>
+    <a href="#stay">Stay</a>
+    <a href="#book">Reserve</a>
+  </nav>
+</header>
+<div class="tate">湯けむりの谷</div>
+
+<div class="hud" id="hud">
+  <div class="loc" id="hudLoc">谷の入口</div>
+  <div class="row"><span class="k">源泉</span><span id="hudTemp">—</span></div>
+  <div class="meta" id="hudMeta">SULFUR SPRING · pH 5.8</div>
+</div>
+
+<div class="cue" id="cue"><span>scroll</span><span class="ln"></span></div>
+
+<!-- ============ CINEMA ============ -->
+<div id="cinema">
+  <div class="cine-sticky">
+    <canvas id="cv"></canvas>
+    <div class="cine-grad"></div>
+
+    <div class="cine-layer" data-from="0" data-to="0.24">
+      <div class="kicker">Onsen Ryokan · est. 1924</div>
+      <h1 class="h-hero">湯守<span class="en">Yumori</span></h1>
+    </div>
+
+    <div class="cine-layer" data-from="0.30" data-to="0.54">
+      <p class="lead">Where the valley still <span class="jd">breathes steam</span>, and a hundred years of bathers have learned to say nothing at all.</p>
+      <p class="disc">Eleven rooms. One source. The water rises at 78°C and finds its own quiet.</p>
+    </div>
+
+    <div class="cine-layer" data-from="0.62" data-to="0.86">
+      <div class="kicker">翠の湯 — the jade bath</div>
+      <p class="lead">The colour is not added. It is the mountain, dissolved — sulfur and silica turning the pool to <span class="jd">milk-jade</span>.</p>
+    </div>
+  </div>
+</div>
+
+<!-- ============ RITUAL ============ -->
+<section class="block" id="ritual">
+  <div class="eyebrow rv">入浴の作法 · the way of the bath</div>
+  <h2 class="h-sec rv d1">Bathing is not washing.<br>It is a sequence.</h2>
+  <div class="ritual">
+    <div>
+      <p class="sub rv d2">At Yumori there is a right order to the evening, kept the same way since the first keeper drew the first bucket. Follow it, and the valley does the rest.</p>
+    </div>
+    <div class="tl" id="tl">
+      <div class="tl-fill"></div>
+      <div class="step rv"><div class="no">01</div><h4>掛け湯 <span class="jp">Kakeyu</span></h4><p>Before the pool, rinse. Ladle the source water over the shoulders, seven times, until the body forgets the cold of the corridor.</p></div>
+      <div class="step rv d1"><div class="no">02</div><h4>湯浴み <span class="jp">Yuami</span></h4><p>Enter slowly to the heart. Sit until the steam closes over the surface and the far wall of the valley disappears.</p></div>
+      <div class="step rv d2"><div class="no">03</div><h4>休憩 <span class="jp">Kyūkei</span></h4><p>Leave before you wish to. Rest on the cedar deck, half-cooled, and let the mineral heat keep working from the inside.</p></div>
+      <div class="step rv d3"><div class="no">04</div><h4>会席 <span class="jp">Kaiseki</span></h4><p>Return to the room. A tray of the season arrives — sashimi, a warm chawanmushi, whatever the mountain is giving that week.</p></div>
+      <div class="step rv d4"><div class="no">05</div><h4>就寝 <span class="jp">Shūshin</span></h4><p>Futon laid on tatami, shoji drawn against the valley. The last sound is water, somewhere below, still moving.</p></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ BATHS ============ -->
+<section class="block" id="baths">
+  <div class="eyebrow rv">湯 · five waters</div>
+  <h2 class="h-sec rv d1">Five ways<br>into the same source.</h2>
+  <p class="sub rv d2">Every bath at Yumori is fed from one spring — but the rock, the air and the hour change everything about how it holds you.</p>
+  <div class="grid">
+    <div class="card rv d1"><span class="idx mono">01</span><img src="img/spring3.jpg" alt="outdoor rotenburo with autumn leaves"><div class="cap"><span class="jp">露天風呂</span><h4>Rotenburo</h4><p>Open to the sky and the maples. In autumn the leaves come down onto the surface; in winter, snow.</p></div></div>
+    <div class="card rv d2"><span class="idx mono">02</span><img src="img/spring2.jpg" alt="bubbling mineral spring pools"><div class="cap"><span class="jp">源泉湯</span><h4>The Source Pool</h4><p>Closest to where the water rises. It turns and breathes on its own — the spring still living under the surface.</p></div></div>
+    <div class="card rv d3"><span class="idx mono">03</span><img src="img/tatami3.jpg" alt="quiet indoor bath hall with shoji light"><div class="cap"><span class="jp">貸切湯</span><h4>Kashikiri</h4><p>The private bath. Reserved by the hour, shoji-walled, lit only by what the paper lets through.</p></div></div>
+  </div>
+</section>
+
+<!-- ============ SOURCE (light) ============ -->
+<section class="block source" id="source">
+  <div class="eyebrow rv">源泉 · the source</div>
+  <h2 class="h-sec rv d1">One spring,<br>measured for a century.</h2>
+  <div class="src-wrap">
+    <div class="stats">
+      <div class="stat rv"><div class="n"><span data-count="78">0</span><span class="u">°C</span></div><div class="l">Source temperature</div></div>
+      <div class="stat rv d1"><div class="n"><span data-count="5.8" data-dec="1">0</span><span class="u">pH</span></div><div class="l">Weakly acidic · 弱酸性</div></div>
+      <div class="stat rv d2"><div class="n"><span data-count="640">0</span><span class="u">L/min</span></div><div class="l">Natural flow · 湧出量</div></div>
+      <div class="stat rv d3"><div class="n"><span data-count="101">0</span><span class="u">yrs</span></div><div class="l">Under one keeper's line</div></div>
+      <p class="src-note rv d2">“We do not heat it and we do not cool it. The keeper's only work is to not get in the water's way.”</p>
+    </div>
+    <div class="src-img rv d1"><img src="img/spring1.jpg" alt="steaming sulfur source ground"></div>
+  </div>
+</section>
+
+<!-- ============ STAY (horizontal gallery) ============ -->
+<section class="galsec" id="stay">
+  <div class="galintro">
+    <div class="eyebrow rv">客室 · the stay</div>
+    <h2 class="h-sec rv d1">Eleven rooms,<br>and the valley between them.</h2>
+  </div>
+  <div class="galwrap" id="galwrap">
+   <div class="galsticky">
+    <div class="galtrack" id="galtrack">
+      <div class="gcard"><img src="img/tatami2.jpg" alt="sukiya-style room in afternoon light"><div class="gtxt"><span class="jp">月見の間</span><h4>Tsukimi — the moon room</h4><p>Cedar ceiling, shoji on three sides. Light moves across the tatami all afternoon and nobody touches it.</p></div></div>
+      <div class="gcard"><img src="img/tatami1.jpg" alt="tatami room with low table and garden view"><div class="gtxt"><span class="jp">庭の間</span><h4>Niwa — the garden room</h4><p>A low table, two cushions, the moss garden a single step beyond the threshold.</p></div></div>
+      <div class="gcard"><img src="img/kaiseki.jpg" alt="kaiseki dinner tray"><div class="gtxt"><span class="jp">会席</span><h4>The evening tray</h4><p>Served in-room after the bath. Sashimi, chawanmushi, a grilled fish of the season — plated to the week's mountain.</p></div></div>
+      <div class="gcard"><img src="img/spring3.jpg" alt="outdoor bath among autumn leaves"><div class="gtxt"><span class="jp">露天</span><h4>Your own steam</h4><p>Several rooms open straight onto a private rotenburo. Step out, sink in, watch the valley fill with cloud.</p></div></div>
+      <div class="gcard"><img src="img/spring2.jpg" alt="living mineral spring"><div class="gtxt"><span class="jp">地熱</span><h4>The living ground</h4><p>The whole valley is warm underfoot. Mornings, the path to breakfast steams beside you.</p></div></div>
+    </div>
+   </div>
+  </div>
+</section>
+
+<!-- ============ RESERVE ============ -->
+<section class="block book" id="book">
+  <div class="eyebrow rv">予約 · reserve</div>
+  <h2 class="h-sec rv d1">Come down<br>into the valley.</h2>
+  <p class="sub rv d2">Eleven rooms means we keep the booking small and the evening slow. Tell us how you'd like to bathe.</p>
+
+  <div class="bk-shell rv d1">
+    <div class="bk-prog">
+      <span class="num" id="bkNum">01 / 04</span>
+      <div class="dot on" data-s="0"><span></span></div>
+      <div class="dot" data-s="1"><span></span></div>
+      <div class="dot" data-s="2"><span></span></div>
+      <div class="dot" data-s="3"><span></span></div>
+    </div>
+
+    <div class="bk-step on" data-step="0">
+      <div class="bk-q"><span class="jp">いつ — when</span>Which season are you coming for?</div>
+      <div class="bk-opts">
+        <button class="opt" data-v="Spring · new green"><span class="t">春 Spring</span><span class="d">New maples, warm air, light steam</span></button>
+        <button class="opt" data-v="Autumn · red leaves"><span class="t">秋 Autumn</span><span class="d">Leaves on the rotenburo surface</span></button>
+        <button class="opt" data-v="Winter · snow bath"><span class="t">冬 Winter</span><span class="d">Snow at the edge of the open pool</span></button>
+        <button class="opt" data-v="Summer · valley night"><span class="t">夏 Summer</span><span class="d">Cool nights, fireflies below the deck</span></button>
+      </div>
+    </div>
+
+    <div class="bk-step" data-step="1">
+      <div class="bk-q"><span class="jp">どの湯 — which water</span>How would you like to bathe?</div>
+      <div class="bk-opts">
+        <button class="opt" data-v="Rotenburo room"><span class="t">露天 Rotenburo room</span><span class="d">Private open-air bath off your room</span></button>
+        <button class="opt" data-v="Source pool"><span class="t">源泉 Source pool</span><span class="d">Closest to the living spring</span></button>
+        <button class="opt" data-v="Kashikiri private"><span class="t">貸切 Kashikiri</span><span class="d">The reserved private bath, by the hour</span></button>
+        <button class="opt" data-v="All of the waters"><span class="t">全湯 All of them</span><span class="d">Move between every bath, unhurried</span></button>
+      </div>
+    </div>
+
+    <div class="bk-step" data-step="2">
+      <div class="bk-q"><span class="jp">何名様 — how many</span>Who is coming down the valley?</div>
+      <div class="bk-opts">
+        <button class="opt" data-v="One — a solitary soak"><span class="t">一名 Solo</span><span class="d">A room to yourself and the steam</span></button>
+        <button class="opt" data-v="Two — a pair"><span class="t">二名 Two</span><span class="d">A pair, one tray, two cups</span></button>
+        <button class="opt" data-v="A small party"><span class="t">三〜四名</span><span class="d">A small party, three to four</span></button>
+        <button class="opt" data-v="The whole house"><span class="t">貸切 The house</span><span class="d">Take all eleven rooms</span></button>
+      </div>
+    </div>
+
+    <div class="bk-step" data-step="3">
+      <div class="bk-done">
+        <div class="mk">湯</div>
+        <h3>The keeper has your request.</h3>
+        <p>We hold rooms by hand, not by machine. Someone from Yumori will write back within the day to set your evening.</p>
+        <div class="bk-sum mono" id="bkSum"></div>
+      </div>
+    </div>
+
+    <div class="bk-nav" id="bkNav">
+      <button class="btn ghost" id="bkBack">Back</button>
+      <button class="btn" id="bkNext" disabled>Continue</button>
+    </div>
+  </div>
+</section>
+
+<!-- ============ FOOTER ============ -->
+<footer>
+  <div class="ft-top">
+    <div class="ft-mark">湯守<span class="en">YUMORI</span></div>
+    <div class="ft-cols">
+      <div class="ft-col"><h5>The Ryokan</h5><a href="#ritual">The ritual</a><a href="#baths">The baths</a><a href="#source">The source</a><a href="#stay">The rooms</a></div>
+      <div class="ft-col"><h5>Visit</h5><p>Steaming Valley</p><p>Open year-round</p><a href="#book">Reserve a room</a></div>
+      <div class="ft-col"><h5>Contact</h5><p>keeper@yumori.jp</p><p>+81 ·· ···· ····</p></div>
+    </div>
+  </div>
+  <div class="ft-base">
+    <span>© Yumori Onsen Ryokan — a design study</span>
+    <span>78°C · pH 5.8 · 硫黄泉</span>
+  </div>
+</footer>
+
+<script>
+const USABLE = 150;
+const isMobile = matchMedia("(max-width:820px)").matches;
+const DIR = isMobile ? "frames/mobile/" : "frames/desktop/";
+const fpath = i => DIR + "frame-" + String(i).padStart(4,"0") + ".webp";
+
+/* ---- canvas ---- */
+const canvas = document.getElementById("cv");
+const ctx = canvas.getContext("2d",{alpha:false});
+let dpr = Math.min(devicePixelRatio||1,1.25);
+function size(){ dpr=Math.min(devicePixelRatio||1,1.25); canvas.width=innerWidth*dpr; canvas.height=innerHeight*dpr; }
+size();
+const imgs = new Array(USABLE+1); let firstReady=false, lastDrawn=-1;
+const DW_=im=>im.naturalWidth||im.width, DH_=im=>im.naturalHeight||im.height;
+function near(i){ for(let d=0;d<USABLE;d++){ if(imgs[i+d]&&DW_(imgs[i+d])) return imgs[i+d]; if(imgs[i-d]&&DW_(imgs[i-d])) return imgs[i-d]; } return null; }
+function draw(i){
+  i=Math.max(1,Math.min(USABLE,i));
+  let im=imgs[i]; if(!im||!DW_(im)) im=near(i);
+  if(!im||!DW_(im)) return;
+  const cw=canvas.width,ch=canvas.height,iw=DW_(im),ih=DH_(im);
+  const s=Math.max(cw/iw,ch/ih),w=iw*s,h=ih*s;
+  ctx.drawImage(im,(cw-w)/2,(ch-h)/2,w,h);
+}
+addEventListener("resize",()=>{ size(); draw(Math.round(cur)); });
+async function load(i){ if(imgs[i]) return;
+  try{ const r=await fetch(fpath(i)); if(!r.ok) throw 0;
+    imgs[i]=await createImageBitmap(await r.blob());
+    if(!firstReady){firstReady=true;lastDrawn=-1;draw(1);} }
+  catch(e){ await new Promise(res=>{ const im=new Image(); im.decoding="async";
+    im.onload=()=>{imgs[i]=im; if(!firstReady){firstReady=true;lastDrawn=-1;draw(1);} res();};
+    im.onerror=()=>res(); im.src=fpath(i); }); }
+}
+
+/* ---- dwell engine ---- */
+const CENTERS=[0.11,0.42,0.74], DW=0.06, PK=2.5, N=1500;
+const tbl=new Float32Array(N+1);
+(function(){ const d=new Float32Array(N+1),c=new Float32Array(N+1);
+  for(let i=0;i<=N;i++){ const x=i/N; let v=1; for(const k of CENTERS) v+=PK*Math.exp(-((x-k)**2)/(2*DW*DW)); d[i]=v; }
+  for(let i=1;i<=N;i++) c[i]=c[i-1]+(d[i]+d[i-1])/2;
+  for(let i=0;i<=N;i++) c[i]/=c[N];
+  for(let i=0;i<=N;i++){ const t=i/N; let lo=0,hi=N; while(lo<hi){ const m=(lo+hi)>>1; if(c[m]<t) lo=m+1; else hi=m; } tbl[i]=lo/N; }
+})();
+function remap(p){ p=Math.max(0,Math.min(1,p)); const f=p*N,i=Math.floor(f),fr=f-i; return i>=N?tbl[N]:tbl[i]*(1-fr)+tbl[i+1]*fr; }
+
+/* ---- scroll loop ---- */
+const cinema=document.getElementById("cinema");
+const layers=[...document.querySelectorAll(".cine-layer")];
+const layerWins=layers.map(L=>[parseFloat(L.dataset.from),parseFloat(L.dataset.to)]);
+let cur=1,tgt=1,lastMask=""; const LERP=0.2;
+const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
+let cinTop=0,cinRange=1;
+/* gallery sticky-scroll */
+const galsec=document.querySelector(".galsec"),galwrap=document.getElementById("galwrap"),galtrack=document.getElementById("galtrack");
+let galTop=0,galRange=1,galOver=0,galFlat=false,galX=0,galXt=0;
+function measure(){
+  cinTop=cinema.getBoundingClientRect().top+scrollY; cinRange=Math.max(1,cinema.offsetHeight-innerHeight);
+  galFlat = reduce || matchMedia("(max-width:820px)").matches;
+  galsec.classList.toggle("flat",galFlat);
+  if(!galFlat){
+    galOver=Math.max(0, galtrack.scrollWidth - innerWidth + innerWidth*0.06);
+    galwrap.style.height = (galOver + innerHeight) + "px";   // 1:1 scroll mapping
+    galTop = galwrap.getBoundingClientRect().top + scrollY;
+    galRange = Math.max(1, galwrap.offsetHeight - innerHeight);
+  } else { galwrap.style.height=""; galtrack.style.transform=""; }
+}
+measure(); addEventListener("resize",measure); addEventListener("load",measure);
+function rawP(){ return Math.max(0,Math.min(1,(scrollY-cinTop)/cinRange)); }
+
+/* ---- source-log ---- */
+const SCENES=[
+  {max:34,loc:"谷の入口",en:"Valley mouth",temp:"72°C",meta:"SULFUR SPRING · pH 5.9"},
+  {max:74,loc:"源泉",en:"The source",temp:"78°C",meta:"硫黄泉 · 弱酸性 · pH 5.8"},
+  {max:112,loc:"湯けむり",en:"Steam field",temp:"76°C",meta:"640 L/MIN · 湧出量"},
+  {max:150,loc:"翠の湯",en:"The jade bath",temp:"74°C",meta:"SILICA · MILK-JADE · pH 5.8"},
+];
+const hud=document.getElementById("hud"),hudLoc=document.getElementById("hudLoc"),
+  hudTemp=document.getElementById("hudTemp"),hudMeta=document.getElementById("hudMeta");
+let lastScene=-1;
+function logScene(f){ let s=SCENES.findIndex(x=>f<=x.max); if(s<0) s=SCENES.length-1;
+  if(s===lastScene) return; lastScene=s; const sc=SCENES[s];
+  hudLoc.textContent=sc.loc; hudTemp.textContent=sc.temp+" · "+sc.en; hudMeta.textContent=sc.meta; }
+
+const cue=document.getElementById("cue");
+function tick(){
+  const raw=rawP(); const eff=reduce?raw:remap(raw);
+  tgt=1+eff*(USABLE-1); cur+=(tgt-cur)*LERP; if(Math.abs(tgt-cur)<.01) cur=tgt;
+  const fr=Math.round(cur);
+  if(fr!==lastDrawn){ draw(fr); logScene(fr); lastDrawn=fr; }
+  const mask=layerWins.map(([a,b])=>raw>=a&&raw<b?1:0).join("");
+  if(mask!==lastMask){ layers.forEach((L,i)=>L.classList.toggle("on",mask[i]==="1")); lastMask=mask; }
+  hud.classList.toggle("live", scrollY<cinTop+cinRange-innerHeight*0.3 && scrollY>cinTop-innerHeight*0.4);
+  cue.classList.toggle("hide", scrollY>innerHeight*0.4);
+  if(!galFlat){
+    const gp=Math.max(0,Math.min(1,(scrollY-galTop)/galRange));
+    galXt=-gp*galOver; galX+=(galXt-galX)*0.16; if(Math.abs(galXt-galX)<.4) galX=galXt;
+    galtrack.style.transform="translate3d("+galX.toFixed(1)+"px,0,0)";
+  }
+  requestAnimationFrame(tick);
+}
+
+/* ---- reveals ---- */
+const io=new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add("in"); io.unobserve(e.target);} }),{threshold:.16});
+document.querySelectorAll(".rv").forEach(el=>io.observe(el));
+const tlEl=document.getElementById("tl");
+new IntersectionObserver(es=>es.forEach(e=>{ if(e.isIntersecting){ e.target.classList.add("in"); } }),{threshold:.3}).observe(tlEl);
+
+/* ---- counters ---- */
+const seen=new WeakSet();
+const cio=new IntersectionObserver(es=>es.forEach(e=>{ if(!e.isIntersecting||seen.has(e.target)) return; seen.add(e.target);
+  const tg=+e.target.dataset.count,dec=+(e.target.dataset.dec||0),t0=performance.now();
+  (function st(now){ const p=Math.min(1,(now-t0)/1700),v=tg*(1-Math.pow(1-p,3));
+    e.target.textContent=dec?v.toFixed(dec):Math.round(v).toLocaleString(); if(p<1) requestAnimationFrame(st); })(t0);
+}),{threshold:.5});
+document.querySelectorAll("[data-count]").forEach(el=>cio.observe(el));
+
+/* ---- reservation flow ---- */
+(function(){
+  let step=0; const ans=["","",""];
+  const steps=[...document.querySelectorAll(".bk-step")];
+  const dots=[...document.querySelectorAll(".bk-prog .dot")];
+  const next=document.getElementById("bkNext"),back=document.getElementById("bkBack"),
+    num=document.getElementById("bkNum"),nav=document.getElementById("bkNav"),sum=document.getElementById("bkSum");
+  function render(){
+    steps.forEach(s=>s.classList.toggle("on",+s.dataset.step===step));
+    dots.forEach((d,i)=>d.classList.toggle("on",i<=step));
+    num.textContent=String(step+1).padStart(2,"0")+" / 04";
+    back.style.visibility=step===0?"hidden":"visible";
+    if(step<3){ next.textContent= step===2?"Send to the keeper":"Continue"; next.disabled=!ans[step]; }
+    if(step===3){ nav.style.display="none"; sum.textContent=ans.filter(Boolean).join("  ·  "); }
+  }
+  steps.forEach(s=>{ const si=+s.dataset.step;
+    s.querySelectorAll(".opt").forEach(o=>o.addEventListener("click",()=>{
+      s.querySelectorAll(".opt").forEach(x=>x.classList.remove("sel"));
+      o.classList.add("sel"); ans[si]=o.dataset.v; next.disabled=false; }));
+  });
+  next.addEventListener("click",()=>{ if(step<3 && ans[step]){ step++; render(); }});
+  back.addEventListener("click",()=>{ if(step>0){ step--; render(); }});
+  render();
+})();
+
+/* ---- cursor ---- */
+if(!isMobile){
+  const dot=document.getElementById("cdot"),ring=document.getElementById("cring");
+  let mx=innerWidth/2,my=innerHeight/2,rx=mx,ry=my;
+  addEventListener("mousemove",e=>{ mx=e.clientX;my=e.clientY; dot.style.transform=`translate(${mx}px,${my}px) translate(-50%,-50%)`; });
+  (function l(){ rx+=(mx-rx)*.16; ry+=(my-ry)*.16; ring.style.transform=`translate(${rx}px,${ry}px) translate(-50%,-50%)`; requestAnimationFrame(l); })();
+  document.querySelectorAll("a,button,.card,.gcard,.opt").forEach(el=>{
+    el.addEventListener("mouseenter",()=>ring.classList.add("big"));
+    el.addEventListener("mouseleave",()=>ring.classList.remove("big"));
+  });
+}
+
+/* ---- boot ---- */
+const loader=document.getElementById("loader"),ldFill=document.getElementById("ldFill"),ldPct=document.getElementById("ldPct");
+async function boot(){
+  let done=0; const bump=()=>{ done++; const p=Math.min(100,Math.round(done/(USABLE/8+2)*100)); ldFill.style.width=p+"%"; ldPct.textContent=p+"%"; };
+  const crit=[]; for(let i=1;i<=USABLE;i+=8) crit.push(i); if(crit.at(-1)!==USABLE) crit.push(USABLE);
+  await Promise.all(crit.map(i=>load(i).then(bump)));
+  draw(1); requestAnimationFrame(tick);
+  setTimeout(()=>{ loader.classList.add("done"); measure(); },500);
+  const rest=[]; for(let i=1;i<=USABLE;i++) if(!imgs[i]) rest.push(i);
+  for(let i=0;i<rest.length;i+=8) await Promise.all(rest.slice(i,i+8).map(n=>load(n)));
+  measure();
+}
+// re-measure once gallery images have sized (their width affects galOver)
+addEventListener("load",()=>setTimeout(measure,200));
+galtrack.querySelectorAll("img").forEach(im=>im.addEventListener("load",()=>measure()));
+boot();
+</script>
+</body>
+</html>
